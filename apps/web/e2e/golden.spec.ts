@@ -43,11 +43,8 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   await expect(computerCard.getByTestId("computer-card-open")).toBeVisible();
   await expectCardWidth(computerCard, 340);
   await captureScreenshot(page, testInfo, "08-protected-input-request");
+  // Opening a card that needs the user takes control right away.
   await computerCard.getByTestId("computer-card-open").click();
-  await page
-    .getByTestId("computer-chrome")
-    .getByRole("button", { name: "Take control", exact: true })
-    .click();
   await expect(page.getByRole("button", { name: "Close computer" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip", exact: true }).last()).toBeVisible();
   await expect(page.getByRole("button", { name: "I’m done", exact: true }).last()).toBeVisible();
@@ -325,7 +322,7 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export" }).click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/chief-export\.json/i);
+  expect(download.suggestedFilename()).toMatch(/main-bot-export\.json/i);
   await page.getByRole("button", { name: "Close panel" }).click();
 
   await page
@@ -338,7 +335,21 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
     });
   const botMenu = page.getByRole("menu", { name: "Actions for Main Bot" });
   await expect(botMenu.getByRole("menuitem", { name: "Archive" })).toBeVisible();
-  await botMenu.getByRole("menuitem", { name: "Delete" }).click();
+  // The Main Bot can't be deleted; check the delete dialog on another bot.
+  await expect(botMenu.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await rpc(page, "bots/create", {
+    name: "Golden Helper",
+    description: "",
+    instructions: "",
+    notifyOnFinish: true,
+  });
+  await page.reload();
+  await sidebarBotButton(page, "Golden Helper").click({ button: "right" });
+  await page
+    .getByRole("menu", { name: "Actions for Golden Helper" })
+    .getByRole("menuitem", { name: "Delete" })
+    .click();
   await expect(page.getByRole("radio", { name: /Keep memories/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /Delete memories too/ })).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();

@@ -74,7 +74,7 @@ test("a new space auto-completes onboarding, is renamed in its settings, and is 
   await expect(sidebar.getByRole("button", { name: /^Main Bot/ })).toHaveCount(1);
 });
 
-test("deleting the last bot in a space stays in the app after first use", {
+test("removing the last bot in a space stays in the app after first use", {
   tag: "@nightly",
 }, async ({ page }) => {
   const stamp = Date.now();
@@ -95,17 +95,16 @@ test("deleting the last bot in a space stays in the app after first use", {
   await completeOnboarding(page);
   await expect(sidebar.getByText("Side", { exact: true })).toBeVisible();
 
-  // Delete the only bot in the new space: the app must stay put instead of
-  // forcing onboarding again.
+  // Remove the only bot in the new space: the app must stay put instead of
+  // forcing onboarding again. Onboarding made it the space's Main Bot, which
+  // can't be deleted, so archiving is the way to empty the space.
   const sideBot = sidebar
     .locator('[data-sidebar-group^="space:"]')
     .filter({ hasText: "Side" })
     .getByRole("button", { name: /^Main Bot/ });
   await sideBot.click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Delete" }).click();
-  const deleteDialog = page.getByRole("alertdialog", { name: /Delete Main Bot/ });
-  await expect(deleteDialog).toBeVisible();
-  await deleteDialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Archive" }).click();
   await expect(sideBot).toHaveCount(0);
   await expect(page).not.toHaveURL(/\/onboarding/);
   await page.reload();
@@ -118,7 +117,8 @@ test("deleting the last bot in a space stays in the app after first use", {
   await sidebar.getByRole("button", { name: "Actions for Side" }).click();
   await page.getByRole("menuitem", { name: "Delete space" }).click();
   await page
-    .getByRole("alertdialog", { name: "Delete Side?" })
+    // The archived Main Bot still belongs to Side, so the dialog counts it.
+    .getByRole("alertdialog", { name: "Delete Side and its 1 bot?" })
     .getByRole("button", { name: "Delete", exact: true })
     .click();
   await expect(sidebar.getByText("Side", { exact: true })).toHaveCount(0);
